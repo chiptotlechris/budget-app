@@ -15,7 +15,7 @@
 ## 3. Load your data
 
 1. Get `budget-seed.json` (your data, sent to you separately) onto the phone: email it to yourself, or put it in Google Drive.
-2. In the app: **Dashboard > Backup > Choose backup file**, pick the file, confirm.
+2. In the app: **Settings > Choose backup file**, pick the file, confirm.
 3. Check the Dashboard for a year you know (2027 totals should match your sheet).
 
 ## 4. Turn on the Google Sheet sync (optional, 5 minutes)
@@ -32,7 +32,7 @@
 
 ## Backups
 
-Dashboard > Backup > **Save backup file** gives you one file with everything. To move to a new phone: install the app, then Restore from that file.
+Settings > **Save backup file** gives you one file with everything. To move to a new phone: install the app, then Restore from that file.
 Clearing Chrome's site data for the app erases the phone copy, so keep the sync on or make a backup now and then.
 
 ## Updating the app
