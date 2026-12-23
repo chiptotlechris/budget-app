@@ -94,8 +94,20 @@ export function dataYears(d) {
 // Additional (payment schedule plus optional extras). Money moved into ISA / Additional comes out of Core.
 // Old "withdrawals" stay applied to Core in the background so past balances never change.
 export const potSettings = (d) => { const st = d.settings; const p = st.pots ||= {}; p.isa ||= { opening: 0, rate: 0 }; p.add ||= { opening: 0, rate: 0 }; st.isaMoves ||= {}; st.addExtra ||= {}; st.schedule ||= []; return p; };
+const weekdaysIn = (from, to, wd) => { let n = 0; for (let t = Date.parse(from + 'T00:00:00Z'); t <= Date.parse(to + 'T00:00:00Z'); t += 864e5) if (new Date(t).getUTCDay() === wd) n++; return n; };
 export function scheduledFor(d, key) {
-  return (d.settings.schedule || []).reduce((sum, x) => (x.startKey <= key && (!x.stopKey || key <= x.stopKey) && monthsBetween(x.startKey, key) % (x.every || 1) === 0 ? sum + (x.amount || 0) : sum), 0);
+  const sd = startDay(d); const rg = monthRange(key, sd);
+  return (d.settings.schedule || []).reduce((sum, x) => {
+    if (x.startKey > key || (x.stopKey && key > x.stopKey)) return sum;
+    if (x.every === 'w') return sum + (x.amount || 0) * weekdaysIn(rg.from, rg.to, x.weekday ?? 5); // weekly: one payment on each chosen weekday inside the financial month
+    return monthsBetween(x.startKey, key) % (x.every || 1) === 0 ? sum + (x.amount || 0) : sum;
+  }, 0);
+}
+// Interest rates can change over time without touching history: a change applies from its month onwards.
+export function rateAt(d, pot, key) {
+  const st = d.settings; const list = ((st.rates || {})[pot] || []).filter((x) => x.from <= key).sort((a, b) => (a.from < b.from ? -1 : 1));
+  if (list.length) return list[list.length - 1].rate;
+  return pot === 'core' ? st.interestRate || 0 : (st.pots?.[pot]?.rate) || 0;
 }
 export function savingsLedger(d) {
   if (!d.transactions.length) return [];
@@ -108,7 +120,7 @@ export function savingsLedger(d) {
     const t = monthTotals(d, key);
     const wd = (st.withdrawals || {})[key] || 0;
     const isaMove = st.isaMoves[key] || 0, addSched = scheduledFor(d, key), addExtra = st.addExtra[key] || 0, addMove = addSched + addExtra;
-    const cInt = core * rate(st.interestRate), iInt = isa * rate(pots.isa.rate), aInt = add * rate(pots.add.rate); // carried unrounded, like the sheet
+    const cInt = core * rate(rateAt(d, 'core', key)), iInt = isa * rate(rateAt(d, 'isa', key)), aInt = add * rate(rateAt(d, 'add', key)); // carried unrounded, like the sheet
     const start = core + isa + add;
     const cEnd = core + cInt - wd + t.net - isaMove - addMove, iEnd = isa + iInt + isaMove, aEnd = add + aInt + addMove;
     rows.push({ month: key, start: r2(start), interest: r2(cInt + iInt + aInt), withdrawals: wd, net: t.net, end: r2(cEnd + iEnd + aEnd),

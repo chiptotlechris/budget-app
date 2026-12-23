@@ -262,19 +262,27 @@ acts.sopen = (el) => { const k = el.dataset.k; ui.open.has(k) ? ui.open.delete(k
 routes.pots = () => {
   const d = D(); const p = L.potSettings(d), st = d.settings;
   const coreOpen = (st.openingBalance || 0) - p.isa.opening - p.add.opening;
-  const sched = st.schedule.slice().sort((a, b) => (a.startKey < b.startKey ? -1 : 1)).map((x) => `<div class="row"><span>${money(x.amount)} ${x.every === 1 ? 'monthly' : x.every === 3 ? 'quarterly' : x.every === 12 ? 'yearly' : 'every ' + x.every + ' months'}<small>${L.monthLabel(x.startKey)} to ${x.stopKey ? L.monthLabel(x.stopKey) : 'no end'}</small></span><button class="chip" data-act="delsched" data-id="${x.id}">Remove</button></div>`).join('');
-  const body = `${card(`<small class="lab">CORE</small><p class="muted sm">Gets the month's net from the budget automatically. Its opening balance is the total, less the other two pots.</p><div class="two"><div class="field"><span>Opening balance</span><b>${money(coreOpen)}</b></div>${''}</div>`)}
-    <form data-form="savePots" class="card stack"><small class="lab">OPENING BALANCES AND INTEREST</small>
-      <p class="muted sm">Total at the start (${L.monthLabel(st.openingMonth)}): ${money(st.openingBalance)}. Core interest % is set in Settings.</p>
-      <p class="pt i">ISA · you type each month</p><div class="two">${field('Opening balance', num('isaOpen', p.isa.opening || ''))}${field('Interest % a year', num('isaRate', ((p.isa.rate || 0) * 100).toFixed(2)))}</div>
-      <p class="pt a">ADDITIONAL · payment schedule</p><div class="two">${field('Opening balance', num('addOpen', p.add.opening || ''))}${field('Interest % a year', num('addRate', ((p.add.rate || 0) * 100).toFixed(2)))}</div>
+  const sched = st.schedule.slice().sort((a, b) => (a.startKey < b.startKey ? -1 : 1)).map((x) => `<div class="row"><span>${money(x.amount)} ${x.every === 'w' ? 'every ' + ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][x.weekday ?? 5] : x.every === 1 ? 'monthly' : x.every === 3 ? 'quarterly' : x.every === 12 ? 'yearly' : 'every ' + x.every + ' months'}<small>${L.monthLabel(x.startKey)} to ${x.stopKey ? L.monthLabel(x.stopKey) : 'no end'}</small></span><button class="chip" data-act="delsched" data-id="${x.id}">Remove</button></div>`).join('');
+  const names = { core: 'Core', isa: 'ISA', add: 'Additional' };
+  const rateRows = Object.keys(names).flatMap((k) => ((st.rates || {})[k] || []).map((x) => ({ k, ...x }))).sort((a, b) => (a.from < b.from ? -1 : 1)).map((x) => `<div class="row"><span>${names[x.k]}: ${(x.rate * 100).toFixed(2)}%<small>from ${L.monthLabel(x.from)}</small></span><button class="chip" data-act="delrate" data-k="${x.k}" data-from="${x.from}">Remove</button></div>`).join('');
+  const body = `${card(`<small class="lab">CORE</small><p class="muted sm">Gets the month's net from the budget automatically. Its opening balance is the total, less the other two pots.</p><div class="two"><div class="field"><span>Opening balance</span><b>${money(coreOpen)}</b></div><div class="field"><span>Interest now</span><b>${(L.rateAt(d, 'core', nowKey()) * 100).toFixed(2)}%</b></div></div>`)}
+    <form data-form="savePots" class="card stack"><small class="lab">OPENING BALANCES AND STARTING RATES</small>
+      <p class="muted sm">Total at the start (${L.monthLabel(st.openingMonth)}): ${money(st.openingBalance)}. The starting rate applies from the first month. To change a rate later without touching history, use Rate changes below.</p>
+      <p class="pt i">ISA · you type each month</p><div class="two">${field('Opening balance', num('isaOpen', p.isa.opening || ''))}${field('Starting interest %', num('isaRate', ((p.isa.rate || 0) * 100).toFixed(2)))}</div>
+      <p class="pt a">ADDITIONAL · payment schedule</p><div class="two">${field('Opening balance', num('addOpen', p.add.opening || ''))}${field('Starting interest %', num('addRate', ((p.add.rate || 0) * 100).toFixed(2)))}</div>
       <button class="btn dark">Save</button></form>
     ${card(`<small class="lab">ADDITIONAL: SCHEDULED PAYMENTS</small>${sched || '<p class="muted sm">No payments scheduled yet.</p>'}`)}
     <form data-form="addSched" class="card stack"><small class="lab">ADD A SCHEDULED PAYMENT</small>
       <div class="two">${field('Amount', num('amount', '', 'required'))}${field('Starts', input('startKey', nowKey(), 'type="month" required'))}</div>
-      <p class="lab">HOW OFTEN</p>${seg('every', [['1', 'Monthly'], ['3', 'Quarterly'], ['12', 'Yearly']], '1')}
+      <p class="lab">HOW OFTEN</p>${seg('every', [['w', 'Weekly'], ['1', 'Monthly'], ['3', 'Quarterly'], ['12', 'Yearly']], 'w')}
+      <div class="field"><span>Weekly: which day does it go in?</span><select name="weekday">${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((n, i) => `<option value="${i}" ${i === 5 ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
       ${field('Last payment month (leave empty for no end)', input('stopKey', '', 'type="month"'))}
       <button class="btn dark">Add payment</button></form>
+    ${card(`<small class="lab">RATE CHANGES · history is never rewritten</small>${rateRows || '<p class="muted sm">No changes recorded. Each pot uses its starting rate throughout.</p>'}`)}
+    <form data-form="addRate" class="card stack"><small class="lab">ADD A RATE CHANGE</small>
+      <p class="lab">WHICH POT</p>${seg('pot', [['core', 'Core'], ['isa', 'ISA'], ['add', 'Additional']], 'core')}
+      <div class="two">${field('New rate % a year', num('rate', '', 'required'))}${field('Applies from', input('from', nowKey(), 'type="month" required'))}</div>
+      <p class="muted sm">Months before this keep their old rate. Months from here on use the new one.</p><button class="btn dark">Add rate change</button></form>
     ${note('Money moved into ISA or Additional comes out of Core, so the total is never counted twice. A minus amount moves it back to Core.')}`;
   return page({ title: 'Pots', back: 'savings', body });
 };
@@ -287,7 +295,13 @@ forms.savePots = (fd) => {
 forms.addSched = (fd) => {
   const f = fieldsOf(fd); const a = L.parseAmount(f.amount); if (!a || !f.startKey) return alert('Please enter an amount and a start month');
   if (f.stopKey && f.stopKey < f.startKey) return alert('The last payment is before the start');
-  L.potSettings(D()); D().settings.schedule.push({ id: 's' + Math.random().toString(36).slice(2, 8), amount: a, startKey: f.startKey, every: +f.every || 1, stopKey: f.stopKey || null });
+  L.potSettings(D()); D().settings.schedule.push({ id: 's' + Math.random().toString(36).slice(2, 8), amount: a, startKey: f.startKey, every: f.every === 'w' ? 'w' : +f.every || 1, weekday: +f.weekday, stopKey: f.stopKey || null });
   save(); hooks.render();
 };
+forms.addRate = (fd) => {
+  const f = fieldsOf(fd); const r = L.parseAmount(f.rate); if (r == null || !f.from) return alert('Please enter a rate and a month');
+  const st = D().settings; (st.rates ||= {})[f.pot] ||= []; st.rates[f.pot] = st.rates[f.pot].filter((x) => x.from !== f.from).concat([{ from: f.from, rate: r / 100 }]);
+  save(); hooks.render(); toast('Rate change added');
+};
+acts.delrate = (el) => { if (!confirm('Remove this rate change? Later months would go back to the previous rate.')) return; const st = D().settings; st.rates[el.dataset.k] = st.rates[el.dataset.k].filter((x) => x.from !== el.dataset.from); save(); hooks.render(); };
 acts.delsched = (el) => { if (!confirm('Remove this scheduled payment?')) return; const st = D().settings; st.schedule = st.schedule.filter((x) => x.id !== el.dataset.id); save(); hooks.render(); };

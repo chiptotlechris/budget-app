@@ -155,7 +155,7 @@ routes.backup = () => {
       ${field('Web app address', input('url', sc.url || '', 'placeholder="https://script.google.com/macros/s/.../exec" inputmode="url" autocomplete="off"'))}
       ${field('Secret word', input('token', sc.token || '', 'type="password" autocomplete="new-password"'))}${check('auto', 'Sync automatically', 'A few seconds after changes, when online', sc.auto !== false)}
       <button class="btn">Save sync settings</button><button type="button" class="btn dark" data-act="syncNow">Sync now</button><p class="muted sm" id="syncmsg"></p></form>
-    <form data-form="saveSettings" class="card stack"><h2>Settings</h2><div class="two">${field('Main currency', input('baseCurrency', d.settings.baseCurrency, 'list="curs" maxlength="3" required style="text-transform:uppercase"'))}${field('Savings interest % a year', num('interest', ((d.settings.interestRate || 0) * 100).toFixed(2)))}</div>
+    <form data-form="saveSettings" class="card stack"><h2>Settings</h2><div class="two">${field('Main currency', input('baseCurrency', d.settings.baseCurrency, 'list="curs" maxlength="3" required style="text-transform:uppercase"'))}${field('Savings interest rates', '<a class="flatlink" href="#/pots">Set on the Pots page ›</a>')}</div>
       <div class="two">${field('Savings start month', input('openingMonth', d.settings.openingMonth, 'type="month" required'))}${field('Balance at the start of it', num('openingBalance', d.settings.openingBalance || 0))}</div><button class="btn">Save settings</button></form>${datalist('curs', CURRENCIES)}
     <button class="danger" data-act="wipe">Erase all data in this app...</button>`;
   return page({ title: 'Settings', nav: 'backup', body });
@@ -190,6 +190,6 @@ acts.syncNow = async () => {
 };
 forms.saveSettings = (fd) => {
   const f = fieldsOf(fd); const s = D().settings;
-  s.baseCurrency = f.baseCurrency.trim().toUpperCase(); s.interestRate = (L.parseAmount(f.interest) || 0) / 100; s.openingMonth = f.openingMonth; s.openingBalance = L.parseAmount(f.openingBalance) || 0;
+  s.baseCurrency = f.baseCurrency.trim().toUpperCase(); s.openingMonth = f.openingMonth; s.openingBalance = L.parseAmount(f.openingBalance) || 0;
   save(); toast('Settings saved');
 };
