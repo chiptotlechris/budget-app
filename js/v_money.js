@@ -232,14 +232,62 @@ routes.bills = () => {
 
 // ---------------------------------------------------------------- savings
 routes.savings = ([y]) => {
-  const d = D(); if (y) ui.year = +y; const year = curYear();
+  const d = D(); if (y) ui.year = +y; const year = curYear(); L.potSettings(d);
   const ledger = L.savingsLedger(d); const by = Object.fromEntries(ledger.map((r) => [r.month, r]));
   const now = by[nowKey()] || ledger[ledger.length - 1];
   const months = Array.from({ length: 12 }, (_, i) => by[L.keyOf(year, i + 1)] || null);
   const vals = months.filter(Boolean).map((r) => r.end), max = Math.max(...vals, 1);
   const chart = `<div class="chart">${months.map((r, i) => `<div class="cbar"><i style="height:${r ? Math.max(3, (r.end / max) * 120) : 0}px" class="${r && r.net < 0 ? 'neg' : ''}"></i><small>${L.MONTHS[i][0]}</small></div>`).join('')}</div>`;
+  const line = (a, b, cls = '') => `<div class="pl"><span>${a}</span><span class="${cls}">${b}</span></div>`;
+  const inp = (attr, v, lab) => `<div class="pl"><span>${lab}</span><input class="wd" ${attr} inputmode="decimal" placeholder="0" value="${v || ''}"></div>`;
+  const rows = months.map((r, i) => {
+    if (!r) return '';
+    const open = ui.open.has(r.month);
+    const detail = open ? `<div class="pdet">
+      <p class="pt c">CORE · ${money(r.core.end)}</p>${line('Net from budget', sign(r.core.net))}${line('Moved to ISA / Additional', r.core.moved ? '-' + money(r.core.moved) : money(0))}${line('Interest', '+' + money(r.core.interest))}
+      <p class="pt i">ISA · ${money(r.isa.end)}</p>${inp(`data-isa="${r.month}"`, r.isa.move, 'Paid in (minus = taken out)')}${line('Interest', '+' + money(r.isa.interest))}
+      <p class="pt a">ADDITIONAL · ${money(r.add.end)}</p>${line('Scheduled payment', money(r.add.sched))}${inp(`data-addx="${r.month}"`, r.add.extra, 'Extra this month')}${line('Interest', '+' + money(r.add.interest))}</div>` : '';
+    return `<div class="srow2 ${open ? 'open' : ''}"><button class="shead" data-act="sopen" data-k="${r.month}"><b>${L.MONTHS[i]}</b><span>${money(r.end)}</span><span class="${pos(r.net)}">${sign(r.net)}</span><i>${open ? '▾' : '▸'}</i></button>${detail}</div>`;
+  }).join('');
   const body = `<div class="chips">${L.dataYears(d).map((yr) => chip(yr, 'savings/' + yr, yr === year)).join('')}</div>
-    ${card(`<small class="lab">BALANCE ${now ? 'AT END OF ' + L.monthLabel(now.month).toUpperCase() : ''}</small><div class="big pos">${money(now ? now.end : 0)}</div><p class="muted sm">${((d.settings.interestRate || 0) * 100).toFixed(2)}% interest, added monthly. Change this in Settings.</p>${chart}`)}
-    ${card(`<p class="lab">${year} MONTH BY MONTH · type withdrawals</p>${months.map((r, i) => r ? `<div class="srow"><b>${L.MONTHS[i]}</b><span class="muted">${money(r.end)}</span><span class="${pos(r.net)}">${sign(r.net)}</span><input class="wd" data-wd="${r.month}" inputmode="decimal" placeholder="0" value="${r.withdrawals || ''}" aria-label="Withdrawals ${L.monthLabel(r.month)}"></div>` : '').join('')}<p class="muted sm">Columns: end balance, net change that month, money taken out.</p>`)}`;
+    <section class="card hero"><small class="lab">TOTAL ${now ? 'AT END OF ' + L.monthLabel(now.month).toUpperCase() : ''}</small><div class="big">${money(now ? now.end : 0)}</div>
+      ${now ? `<div class="three pots"><div><small>CORE</small><b>${money(now.core.end)}</b></div><div><small>ISA</small><b>${money(now.isa.end)}</b></div><div><small>ADDITIONAL</small><b>${money(now.add.end)}</b></div></div>` : ''}${chart}</section>
+    <a class="card flatlink" href="#/pots">Pots, interest rates and payment schedule ›</a>
+    <p class="lab">${year} · TAP A MONTH TO OPEN</p><div class="stack">${rows}</div>`;
   return page({ title: 'Savings', nav: 'savings', body });
 };
+acts.sopen = (el) => { const k = el.dataset.k; ui.open.has(k) ? ui.open.delete(k) : ui.open.add(k); hooks.render(); };
+
+// ---------------------------------------------------------------- pots: opening balances, rates, payment schedule
+routes.pots = () => {
+  const d = D(); const p = L.potSettings(d), st = d.settings;
+  const coreOpen = (st.openingBalance || 0) - p.isa.opening - p.add.opening;
+  const sched = st.schedule.slice().sort((a, b) => (a.startKey < b.startKey ? -1 : 1)).map((x) => `<div class="row"><span>${money(x.amount)} ${x.every === 1 ? 'monthly' : x.every === 3 ? 'quarterly' : x.every === 12 ? 'yearly' : 'every ' + x.every + ' months'}<small>${L.monthLabel(x.startKey)} to ${x.stopKey ? L.monthLabel(x.stopKey) : 'no end'}</small></span><button class="chip" data-act="delsched" data-id="${x.id}">Remove</button></div>`).join('');
+  const body = `${card(`<small class="lab">CORE</small><p class="muted sm">Gets the month's net from the budget automatically. Its opening balance is the total, less the other two pots.</p><div class="two"><div class="field"><span>Opening balance</span><b>${money(coreOpen)}</b></div>${''}</div>`)}
+    <form data-form="savePots" class="card stack"><small class="lab">OPENING BALANCES AND INTEREST</small>
+      <p class="muted sm">Total at the start (${L.monthLabel(st.openingMonth)}): ${money(st.openingBalance)}. Core interest % is set in Settings.</p>
+      <p class="pt i">ISA · you type each month</p><div class="two">${field('Opening balance', num('isaOpen', p.isa.opening || ''))}${field('Interest % a year', num('isaRate', ((p.isa.rate || 0) * 100).toFixed(2)))}</div>
+      <p class="pt a">ADDITIONAL · payment schedule</p><div class="two">${field('Opening balance', num('addOpen', p.add.opening || ''))}${field('Interest % a year', num('addRate', ((p.add.rate || 0) * 100).toFixed(2)))}</div>
+      <button class="btn dark">Save</button></form>
+    ${card(`<small class="lab">ADDITIONAL: SCHEDULED PAYMENTS</small>${sched || '<p class="muted sm">No payments scheduled yet.</p>'}`)}
+    <form data-form="addSched" class="card stack"><small class="lab">ADD A SCHEDULED PAYMENT</small>
+      <div class="two">${field('Amount', num('amount', '', 'required'))}${field('Starts', input('startKey', nowKey(), 'type="month" required'))}</div>
+      <p class="lab">HOW OFTEN</p>${seg('every', [['1', 'Monthly'], ['3', 'Quarterly'], ['12', 'Yearly']], '1')}
+      ${field('Last payment month (leave empty for no end)', input('stopKey', '', 'type="month"'))}
+      <button class="btn dark">Add payment</button></form>
+    ${note('Money moved into ISA or Additional comes out of Core, so the total is never counted twice. A minus amount moves it back to Core.')}`;
+  return page({ title: 'Pots', back: 'savings', body });
+};
+forms.savePots = (fd) => {
+  const f = fieldsOf(fd); const p = L.potSettings(D());
+  p.isa.opening = L.parseAmount(f.isaOpen) || 0; p.isa.rate = (L.parseAmount(f.isaRate) || 0) / 100;
+  p.add.opening = L.parseAmount(f.addOpen) || 0; p.add.rate = (L.parseAmount(f.addRate) || 0) / 100;
+  save(); hooks.render(); toast('Saved');
+};
+forms.addSched = (fd) => {
+  const f = fieldsOf(fd); const a = L.parseAmount(f.amount); if (!a || !f.startKey) return alert('Please enter an amount and a start month');
+  if (f.stopKey && f.stopKey < f.startKey) return alert('The last payment is before the start');
+  L.potSettings(D()); D().settings.schedule.push({ id: 's' + Math.random().toString(36).slice(2, 8), amount: a, startKey: f.startKey, every: +f.every || 1, stopKey: f.stopKey || null });
+  save(); hooks.render();
+};
+acts.delsched = (el) => { if (!confirm('Remove this scheduled payment?')) return; const st = D().settings; st.schedule = st.schedule.filter((x) => x.id !== el.dataset.id); save(); hooks.render(); };

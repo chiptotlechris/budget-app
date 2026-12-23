@@ -45,6 +45,12 @@ document.addEventListener('input', (e) => {
 document.addEventListener('change', (e) => {
   const f = e.target.closest('form[data-live]'); if (f && lives[f.dataset.live]) lives[f.dataset.live](f);
   if (e.target.matches('[data-restore]') && e.target.files[0]) restoreFile(e.target.files[0]);
+  if (e.target.matches('[data-isa],[data-addx]')) {
+    const st = state.data.settings; const isIsa = e.target.matches('[data-isa]'); const k = e.target.dataset.isa || e.target.dataset.addx;
+    const m = isIsa ? (st.isaMoves ||= {}) : (st.addExtra ||= {}); const v = L.parseAmount(e.target.value);
+    if (v) m[k] = v; else delete m[k];
+    save(); render();
+  }
   if (e.target.matches('[data-wd]')) {
     const w = state.data.settings.withdrawals ||= {}; const v = L.parseAmount(e.target.value);
     if (v) w[e.target.dataset.wd] = v; else delete w[e.target.dataset.wd];

@@ -90,17 +90,32 @@ export function dataYears(d) {
   (d.settings.years || []).forEach((y) => s.add(+y));
   return [...s].sort();
 }
+// Three pots add up to the total: Core (gets the month's net automatically), ISA (typed by hand each month),
+// Additional (payment schedule plus optional extras). Money moved into ISA / Additional comes out of Core.
+// Old "withdrawals" stay applied to Core in the background so past balances never change.
+export const potSettings = (d) => { const st = d.settings; const p = st.pots ||= {}; p.isa ||= { opening: 0, rate: 0 }; p.add ||= { opening: 0, rate: 0 }; st.isaMoves ||= {}; st.addExtra ||= {}; st.schedule ||= []; return p; };
+export function scheduledFor(d, key) {
+  return (d.settings.schedule || []).reduce((sum, x) => (x.startKey <= key && (!x.stopKey || key <= x.stopKey) && monthsBetween(x.startKey, key) % (x.every || 1) === 0 ? sum + (x.amount || 0) : sum), 0);
+}
 export function savingsLedger(d) {
   if (!d.transactions.length) return [];
+  const pots = potSettings(d), st = d.settings;
   const last = d.transactions.reduce((a, t) => (t.month > a ? t.month : a), '0000-00');
-  const rows = []; let bal = d.settings.openingBalance || 0; let key = d.settings.openingMonth;
+  const rows = []; let key = st.openingMonth;
+  let core = (st.openingBalance || 0) - (pots.isa.opening || 0) - (pots.add.opening || 0), isa = pots.isa.opening || 0, add = pots.add.opening || 0;
+  const rate = (r) => (r || 0) / 12;
   while (key <= last && rows.length < 600) {
     const t = monthTotals(d, key);
-    const interest = (bal * (d.settings.interestRate || 0)) / 12; // carried unrounded, like the sheet
-    const wd = (d.settings.withdrawals || {})[key] || 0;
-    const end = bal + interest - wd + t.net;
-    rows.push({ month: key, start: r2(bal), interest: r2(interest), withdrawals: wd, net: t.net, end: r2(end) });
-    bal = end; key = addMonths(key, 1);
+    const wd = (st.withdrawals || {})[key] || 0;
+    const isaMove = st.isaMoves[key] || 0, addSched = scheduledFor(d, key), addExtra = st.addExtra[key] || 0, addMove = addSched + addExtra;
+    const cInt = core * rate(st.interestRate), iInt = isa * rate(pots.isa.rate), aInt = add * rate(pots.add.rate); // carried unrounded, like the sheet
+    const start = core + isa + add;
+    const cEnd = core + cInt - wd + t.net - isaMove - addMove, iEnd = isa + iInt + isaMove, aEnd = add + aInt + addMove;
+    rows.push({ month: key, start: r2(start), interest: r2(cInt + iInt + aInt), withdrawals: wd, net: t.net, end: r2(cEnd + iEnd + aEnd),
+      core: { start: r2(core), net: t.net, moved: r2(isaMove + addMove), interest: r2(cInt), end: r2(cEnd) },
+      isa: { start: r2(isa), move: isaMove, interest: r2(iInt), end: r2(iEnd) },
+      add: { start: r2(add), sched: addSched, extra: addExtra, interest: r2(aInt), end: r2(aEnd) } });
+    core = cEnd; isa = iEnd; add = aEnd; key = addMonths(key, 1);
   }
   return rows;
 }

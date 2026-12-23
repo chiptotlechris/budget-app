@@ -15,7 +15,7 @@ export const go = (path) => { if (location.hash === '#/' + path) hooks.render();
 export const nowKey = () => L.finMonthOf(L.todayISO(), L.startDay(D()));
 
 // remembered between screens (not saved)
-export const ui = { year: null, month: null, filter: 'all', wtax: null, wstat: 'all', q: '', ny: null, msg: '' };
+export const ui = { year: null, month: null, filter: 'all', wtax: null, wstat: 'all', q: '', ny: null, msg: '', open: new Set() };
 export const curMonth = () => ui.month || nowKey();
 export const curYear = () => ui.year || +nowKey().slice(0, 4);
 
