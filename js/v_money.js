@@ -11,7 +11,7 @@ const ordinal = (n) => n + (['th', 'st', 'nd', 'rd'][(n % 100 >> 3) ^ 1 && n % 1
 routes.home = ([y]) => {
   const d = D();
   if (!d.transactions.length && !d.trips.length && !d.writing.length) {
-    return page({ title: 'Budget', nav: 'home', body: card(`<h2>Welcome</h2><p class="muted">Nothing here yet. If you have a backup file (or the sheet sync is set up) restore it first.</p><a class="btn dark" href="#/backup">Restore or sync</a><p class="muted sm">Or start fresh with the + button and add your first items.</p>`) + `<div class="spacer"></div>`, fab: fab('add') });
+    return page({ title: 'Budget', nav: 'home', body: card(`<h2>Welcome</h2><p class="muted">Nothing here yet. If you have a backup file (or the sheet sync is set up) restore it first.</p><a class="btn dark" href="#/backup">Restore or sync</a><p class="muted sm">Or start fresh: open the Month tab and tap + to add your first items.</p>`) + `<div class="spacer"></div>`});
   }
   if (y) ui.year = +y;
   const year = curYear(), years = L.dataYears(d), s = L.yearSummary(d, year);
@@ -27,7 +27,7 @@ routes.home = ([y]) => {
     ${card(`<small class="lab">MONTH BY MONTH · tap to open</small>${s.months.map((m) => `<a class="mrow" href="#/month/${m.key}"><b>${L.MONTHS[+m.key.slice(5) - 1]}</b><span class="muted">${m.hasData ? `${money(m.in)} in · ${money(m.out)} out` : 'not set up'}</span><b class="${pos(m.net)}">${m.hasData ? sign(m.net) : ''}</b></a>`).join('')}`)}
     ${cats.length ? card(`<small class="lab">WHERE IT WENT IN ${year}</small>${bars(cats.slice(0, 8), cats[0][1])}`) : ''}
     <a class="card flatlink" href="#/bills">Upcoming bills ›</a>`;
-  return page({ title: 'Dashboard', nav: 'home', body, fab: fab('add') });
+  return page({ title: 'Dashboard', nav: 'home', body });
 };
 
 // ---------------------------------------------------------------- Month
