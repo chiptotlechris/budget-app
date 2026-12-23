@@ -236,6 +236,7 @@ routes.savings = ([y]) => {
   const ledger = L.savingsLedger(d); const by = Object.fromEntries(ledger.map((r) => [r.month, r]));
   const now = by[nowKey()] || ledger[ledger.length - 1];
   const months = Array.from({ length: 12 }, (_, i) => by[L.keyOf(year, i + 1)] || null);
+  const yEnd = months.filter(Boolean).pop();
   const vals = months.filter(Boolean).map((r) => r.end), max = Math.max(...vals, 1);
   const chart = `<div class="chart">${months.map((r, i) => `<div class="cbar"><i style="height:${r ? Math.max(3, (r.end / max) * 120) : 0}px" class="${r && r.net < 0 ? 'neg' : ''}"></i><small>${L.MONTHS[i][0]}</small></div>`).join('')}</div>`;
   const line = (a, b, cls = '') => `<div class="pl"><span>${a}</span><span class="${cls}">${b}</span></div>`;
@@ -250,19 +251,21 @@ routes.savings = ([y]) => {
     return `<div class="srow2 ${open ? 'open' : ''}"><button class="shead" data-act="sopen" data-k="${r.month}"><b>${L.MONTHS[i]}</b><span>${money(r.end)}</span><span class="${pos(r.net)}">${sign(r.net)}</span><i>${open ? '▾' : '▸'}</i></button>${detail}</div>`;
   }).join('');
   const body = `<div class="chips">${L.dataYears(d).map((yr) => chip(yr, 'savings/' + yr, yr === year)).join('')}</div>
-    <section class="card hero"><small class="lab">TOTAL ${now ? 'AT END OF ' + L.monthLabel(now.month).toUpperCase() : ''}</small><div class="big">${money(now ? now.end : 0)}</div>
-      ${now ? `<div class="three pots"><div><small>CORE</small><b>${money(now.core.end)}</b></div><div><small>ISA</small><b>${money(now.isa.end)}</b></div><div><small>ADDITIONAL</small><b>${money(now.add.end)}</b></div></div>` : ''}${chart}</section>
-    <a class="card flatlink" href="#/pots">Pots, interest rates and payment schedule ›</a>
-    <p class="lab">${year} · TAP A MONTH TO OPEN</p><div class="stack">${rows}</div>`;
+    <section class="card hero"><small class="lab">CURRENT SAVINGS ${now ? '· ' + L.monthLabel(now.month).toUpperCase() : ''}</small><div class="big">${money(now ? now.end : 0)}</div>
+      ${now ? `<div class="three pots"><div><small>CORE</small><b>${money(now.core.end)}</b></div><div><small>ISA</small><b>${money(now.isa.end)}</b></div><div><small>ADDITIONAL</small><b>${money(now.add.end)}</b></div></div>` : ''}
+      <div class="yend"><small>YEAR END ${year}${yEnd && yEnd.month !== L.keyOf(year, 12) ? ' (to ' + L.monthLabel(yEnd.month) + ')' : ''}</small><b>${yEnd ? money(yEnd.end) : 'n/a'}</b></div>${chart}</section>
+    <p class="lab">${year} · TAP A MONTH TO OPEN</p><div class="stack">${rows}</div>
+    <a class="card flatlink" href="#/pots">Pots, interest rates and payment schedule ›</a>`;
   return page({ title: 'Savings', nav: 'savings', body });
 };
 acts.sopen = (el) => { const k = el.dataset.k; ui.open.has(k) ? ui.open.delete(k) : ui.open.add(k); hooks.render(); };
 
 // ---------------------------------------------------------------- pots: opening balances, rates, payment schedule
-routes.pots = () => {
-  const d = D(); const p = L.potSettings(d), st = d.settings;
+routes.pots = ([editId]) => {
+  const d = D();
+  const ed = (D().settings.schedule || []).find((x) => x.id === editId); const p = L.potSettings(d), st = d.settings;
   const coreOpen = (st.openingBalance || 0) - p.isa.opening - p.add.opening;
-  const sched = st.schedule.slice().sort((a, b) => (a.startKey < b.startKey ? -1 : 1)).map((x) => `<div class="row"><span>${money(x.amount)} ${x.every === 'w' ? 'every ' + ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][x.weekday ?? 5] : x.every === 1 ? 'monthly' : x.every === 3 ? 'quarterly' : x.every === 12 ? 'yearly' : 'every ' + x.every + ' months'}<small>${L.monthLabel(x.startKey)} to ${x.stopKey ? L.monthLabel(x.stopKey) : 'no end'}</small></span><button class="chip" data-act="delsched" data-id="${x.id}">Remove</button></div>`).join('');
+  const sched = st.schedule.slice().sort((a, b) => (a.startKey < b.startKey ? -1 : 1)).map((x) => `<div class="row"><span>${money(x.amount)} ${x.every === 'w' ? 'every ' + ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][x.weekday ?? 5] : x.every === 1 ? 'monthly' : x.every === 3 ? 'quarterly' : x.every === 12 ? 'yearly' : 'every ' + x.every + ' months'}<small>${L.monthLabel(x.startKey)} to ${x.stopKey ? L.monthLabel(x.stopKey) : 'no end'}</small></span><span class="acts2"><a class="chip" href="#/pots/${x.id}">Edit</a><button class="chip" data-act="delsched" data-id="${x.id}">Remove</button></span></div>`).join('');
   const names = { core: 'Core', isa: 'ISA', add: 'Additional' };
   const rateRows = Object.keys(names).flatMap((k) => ((st.rates || {})[k] || []).map((x) => ({ k, ...x }))).sort((a, b) => (a.from < b.from ? -1 : 1)).map((x) => `<div class="row"><span>${names[x.k]}: ${(x.rate * 100).toFixed(2)}%<small>from ${L.monthLabel(x.from)}</small></span><button class="chip" data-act="delrate" data-k="${x.k}" data-from="${x.from}">Remove</button></div>`).join('');
   const body = `${card(`<small class="lab">CORE</small><p class="muted sm">Gets the month's net from the budget automatically. Its opening balance is the total, less the other two pots.</p><div class="two"><div class="field"><span>Opening balance</span><b>${money(coreOpen)}</b></div><div class="field"><span>Interest now</span><b>${(L.rateAt(d, 'core', nowKey()) * 100).toFixed(2)}%</b></div></div>`)}
@@ -272,12 +275,12 @@ routes.pots = () => {
       <p class="pt a">ADDITIONAL · payment schedule</p><div class="two">${field('Opening balance', num('addOpen', p.add.opening || ''))}${field('Starting interest %', num('addRate', ((p.add.rate || 0) * 100).toFixed(2)))}</div>
       <button class="btn dark">Save</button></form>
     ${card(`<small class="lab">ADDITIONAL: SCHEDULED PAYMENTS</small>${sched || '<p class="muted sm">No payments scheduled yet.</p>'}`)}
-    <form data-form="addSched" class="card stack"><small class="lab">ADD A SCHEDULED PAYMENT</small>
-      <div class="two">${field('Amount', num('amount', '', 'required'))}${field('Starts', input('startKey', nowKey(), 'type="month" required'))}</div>
-      <p class="lab">HOW OFTEN</p>${seg('every', [['w', 'Weekly'], ['1', 'Monthly'], ['3', 'Quarterly'], ['12', 'Yearly']], 'w')}
-      <div class="field"><span>Weekly: which day does it go in?</span><select name="weekday">${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((n, i) => `<option value="${i}" ${i === 5 ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
-      ${field('Last payment month (leave empty for no end)', input('stopKey', '', 'type="month"'))}
-      <button class="btn dark">Add payment</button></form>
+    <form data-form="addSched" id="schedform" class="card stack"><input type="hidden" name="id" value="${ed ? ed.id : ''}"><small class="lab">${ed ? 'EDIT SCHEDULED PAYMENT' : 'ADD A SCHEDULED PAYMENT'}</small>
+      <div class="two">${field('Amount', num('amount', ed ? ed.amount : '', 'required'))}${field('Starts', input('startKey', ed ? ed.startKey : nowKey(), 'type="month" required'))}</div>
+      <p class="lab">HOW OFTEN</p>${seg('every', [['w', 'Weekly'], ['1', 'Monthly'], ['3', 'Quarterly'], ['12', 'Yearly']], ed ? String(ed.every) : 'w')}
+      <div class="field"><span>Weekly: which day does it go in?</span><select name="weekday">${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((n, i) => `<option value="${i}" ${i === (ed && ed.weekday != null ? ed.weekday : 5) ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+      ${field('Last payment month (leave empty for no end)', input('stopKey', ed ? ed.stopKey || '' : '', 'type="month"'))}
+      <button class="btn dark">${ed ? 'Save changes' : 'Add payment'}</button>${ed ? '<a class="plain" href="#/pots">Cancel</a>' : ''}</form>
     ${card(`<small class="lab">RATE CHANGES · history is never rewritten</small>${rateRows || '<p class="muted sm">No changes recorded. Each pot uses its starting rate throughout.</p>'}`)}
     <form data-form="addRate" class="card stack"><small class="lab">ADD A RATE CHANGE</small>
       <p class="lab">WHICH POT</p>${seg('pot', [['core', 'Core'], ['isa', 'ISA'], ['add', 'Additional']], 'core')}
@@ -295,8 +298,9 @@ forms.savePots = (fd) => {
 forms.addSched = (fd) => {
   const f = fieldsOf(fd); const a = L.parseAmount(f.amount); if (!a || !f.startKey) return alert('Please enter an amount and a start month');
   if (f.stopKey && f.stopKey < f.startKey) return alert('The last payment is before the start');
-  L.potSettings(D()); D().settings.schedule.push({ id: 's' + Math.random().toString(36).slice(2, 8), amount: a, startKey: f.startKey, every: f.every === 'w' ? 'w' : +f.every || 1, weekday: +f.weekday, stopKey: f.stopKey || null });
-  save(); hooks.render();
+  L.potSettings(D()); const item = { id: f.id || 's' + Math.random().toString(36).slice(2, 8), amount: a, startKey: f.startKey, every: f.every === 'w' ? 'w' : +f.every || 1, weekday: +f.weekday, stopKey: f.stopKey || null };
+  const sch = D().settings.schedule; const i = sch.findIndex((x) => x.id === item.id); if (i >= 0) sch[i] = item; else sch.push(item);
+  save(); if (f.id) { go('pots'); toast('Payment updated'); } else hooks.render();
 };
 forms.addRate = (fd) => {
   const f = fieldsOf(fd); const r = L.parseAmount(f.rate); if (r == null || !f.from) return alert('Please enter a rate and a month');
