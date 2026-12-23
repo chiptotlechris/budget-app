@@ -120,11 +120,11 @@ export function savingsLedger(d) {
     const t = monthTotals(d, key);
     const wd = (st.withdrawals || {})[key] || 0;
     const isaMove = st.isaMoves[key] || 0, addSched = scheduledFor(d, key), addExtra = st.addExtra[key] || 0, addMove = addSched + addExtra;
-    const cInt = core * rate(rateAt(d, 'core', key)), iInt = 0 /* ISA only changes when you type it */, aInt = add * rate(rateAt(d, 'add', key)); // carried unrounded, like the sheet
+    const cInt = core * rate(rateAt(d, 'core', key)), iInt = isa * rate(rateAt(d, 'isa', key)) /* earned on the ISA, but paid into Core: the ISA balance only changes when typed */, aInt = add * rate(rateAt(d, 'add', key)); // carried unrounded, like the sheet
     const start = core + isa + add;
-    const cEnd = core + cInt - wd + t.net - isaMove - addMove, iEnd = isa + iInt + isaMove, aEnd = add + aInt + addMove;
+    const cEnd = core + cInt + iInt - wd + t.net - isaMove - addMove, iEnd = isa + isaMove, aEnd = add + aInt + addMove;
     rows.push({ month: key, start: r2(start), interest: r2(cInt + iInt + aInt), withdrawals: wd, net: t.net, end: r2(cEnd + iEnd + aEnd),
-      core: { start: r2(core), net: t.net, moved: r2(isaMove + addMove), interest: r2(cInt), end: r2(cEnd) },
+      core: { start: r2(core), net: t.net, moved: r2(isaMove + addMove), interest: r2(cInt), isaInterest: r2(iInt), end: r2(cEnd) },
       isa: { start: r2(isa), move: isaMove, interest: r2(iInt), end: r2(iEnd) },
       add: { start: r2(add), sched: addSched, extra: addExtra, interest: r2(aInt), end: r2(aEnd) } });
     core = cEnd; isa = iEnd; add = aEnd; key = addMonths(key, 1);

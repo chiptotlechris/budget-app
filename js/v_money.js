@@ -245,8 +245,8 @@ routes.savings = ([y]) => {
     if (!r) return '';
     const open = ui.open.has(r.month);
     const detail = open ? `<div class="pdet">
-      <p class="pt c">CORE · ${money(r.core.end)}</p>${line('Net from budget', sign(r.core.net))}${line('Moved to ISA / Additional', r.core.moved ? '-' + money(r.core.moved) : money(0))}${line('Interest', '+' + money(r.core.interest))}
-      <p class="pt i">ISA · ${money(r.isa.end)}</p>${inp(`data-isa="${r.month}"`, r.isa.move, 'Change this month (minus = down)')}
+      <p class="pt c">CORE · ${money(r.core.end)}</p>${line('Net from budget', sign(r.core.net))}${line('Moved to ISA / Additional', r.core.moved ? '-' + money(r.core.moved) : money(0))}${line('Interest', '+' + money(r.core.interest))}${line('Interest earned on ISA', '+' + money(r.core.isaInterest))}
+      <p class="pt i">ISA · ${money(r.isa.end)}</p>${inp(`data-isa="${r.month}"`, r.isa.move, 'Paid in (minus = taken out)')}${line('Interest (paid into Core)', money(r.isa.interest))}
       <p class="pt a">ADDITIONAL · ${money(r.add.end)}</p>${line('Scheduled payment', money(r.add.sched))}${inp(`data-addx="${r.month}"`, r.add.extra, 'Extra this month')}${line('Interest', '+' + money(r.add.interest))}</div>` : '';
     return `<div class="srow2 ${open ? 'open' : ''}"><button class="shead" data-act="sopen" data-k="${r.month}"><b>${L.MONTHS[i]}</b><span>${money(r.end)}</span><span class="${pos(r.net)}">${sign(r.net)}</span><i>${open ? '▾' : '▸'}</i></button>${detail}</div>`;
   }).join('');
@@ -266,12 +266,12 @@ routes.pots = ([editId]) => {
   const ed = (D().settings.schedule || []).find((x) => x.id === editId); const p = L.potSettings(d), st = d.settings;
   const coreOpen = (st.openingBalance || 0) - p.isa.opening - p.add.opening;
   const sched = st.schedule.slice().sort((a, b) => (a.startKey < b.startKey ? -1 : 1)).map((x) => `<div class="row"><span>${money(x.amount)} ${x.every === 'w' ? 'every ' + ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][x.weekday ?? 5] : x.every === 1 ? 'monthly' : x.every === 3 ? 'quarterly' : x.every === 12 ? 'yearly' : 'every ' + x.every + ' months'}<small>${L.monthLabel(x.startKey)} to ${x.stopKey ? L.monthLabel(x.stopKey) : 'no end'}</small></span><span class="acts2"><a class="chip" href="#/pots/${x.id}">Edit</a><button class="chip" data-act="delsched" data-id="${x.id}">Remove</button></span></div>`).join('');
-  const names = { core: 'Core', add: 'Additional' };
+  const names = { core: 'Core', isa: 'ISA', add: 'Additional' };
   const rateRows = Object.keys(names).flatMap((k) => ((st.rates || {})[k] || []).map((x) => ({ k, ...x }))).sort((a, b) => (a.from < b.from ? -1 : 1)).map((x) => `<div class="row"><span>${names[x.k]}: ${(x.rate * 100).toFixed(2)}%<small>from ${L.monthLabel(x.from)}</small></span><button class="chip" data-act="delrate" data-k="${x.k}" data-from="${x.from}">Remove</button></div>`).join('');
   const body = `${card(`<small class="lab">CORE</small><p class="muted sm">Gets the month's net from the budget automatically. Its opening balance is the total, less the other two pots.</p><div class="two"><div class="field"><span>Opening balance</span><b>${money(coreOpen)}</b></div><div class="field"><span>Interest now</span><b>${(L.rateAt(d, 'core', nowKey()) * 100).toFixed(2)}%</b></div></div>`)}
     <form data-form="savePots" class="card stack"><small class="lab">OPENING BALANCES AND STARTING RATES</small>
       <p class="muted sm">Total at the start (${L.monthLabel(st.openingMonth)}): ${money(st.openingBalance)}. The starting rate applies from the first month. To change a rate later without touching history, use Rate changes below.</p>
-      <p class="pt i">ISA · changes only when you type it, no automatic interest</p>${field('Opening balance', num('isaOpen', p.isa.opening || ''))}
+      <p class="pt i">ISA · balance changes only when you type it. Its interest is paid into Core.</p><div class="two">${field('Opening balance', num('isaOpen', p.isa.opening || ''))}${field('Starting interest %', num('isaRate', ((p.isa.rate || 0) * 100).toFixed(2)))}</div>
       <p class="pt a">ADDITIONAL · payment schedule</p><div class="two">${field('Opening balance', num('addOpen', p.add.opening || ''))}${field('Starting interest %', num('addRate', ((p.add.rate || 0) * 100).toFixed(2)))}</div>
       <button class="btn dark">Save</button></form>
     ${card(`<small class="lab">ADDITIONAL: SCHEDULED PAYMENTS</small>${sched || '<p class="muted sm">No payments scheduled yet.</p>'}`)}
@@ -283,7 +283,7 @@ routes.pots = ([editId]) => {
       <button class="btn dark">${ed ? 'Save changes' : 'Add payment'}</button>${ed ? '<a class="plain" href="#/pots">Cancel</a>' : ''}</form>
     ${card(`<small class="lab">RATE CHANGES · history is never rewritten</small>${rateRows || '<p class="muted sm">No changes recorded. Each pot uses its starting rate throughout.</p>'}`)}
     <form data-form="addRate" class="card stack"><small class="lab">ADD A RATE CHANGE</small>
-      <p class="lab">WHICH POT</p>${seg('pot', [['core', 'Core'], ['add', 'Additional']], 'core')}
+      <p class="lab">WHICH POT</p>${seg('pot', [['core', 'Core'], ['isa', 'ISA'], ['add', 'Additional']], 'core')}
       <div class="two">${field('New rate % a year', num('rate', '', 'required'))}${field('Applies from', input('from', nowKey(), 'type="month" required'))}</div>
       <p class="muted sm">Months before this keep their old rate. Months from here on use the new one.</p><button class="btn dark">Add rate change</button></form>
     ${note('Money moved into ISA or Additional comes out of Core, so the total is never counted twice. A minus amount moves it back to Core.')}`;
@@ -291,7 +291,7 @@ routes.pots = ([editId]) => {
 };
 forms.savePots = (fd) => {
   const f = fieldsOf(fd); const p = L.potSettings(D());
-  p.isa.opening = L.parseAmount(f.isaOpen) || 0;
+  p.isa.opening = L.parseAmount(f.isaOpen) || 0; p.isa.rate = (L.parseAmount(f.isaRate) || 0) / 100;
   p.add.opening = L.parseAmount(f.addOpen) || 0; p.add.rate = (L.parseAmount(f.addRate) || 0) / 100;
   save(); hooks.render(); toast('Saved');
 };
