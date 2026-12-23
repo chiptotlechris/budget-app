@@ -20,7 +20,7 @@ export const curMonth = () => ui.month || nowKey();
 export const curYear = () => ui.year || +nowKey().slice(0, 4);
 
 export function page({ title, back, right = '', body, nav = null, fab = '', foot = '' }) {
-  const tabs = [['home', 'Home'], ['month/' + curMonth(), 'Month', 'month'], ['savings', 'Savings'], ['trips', 'Trips'], ['writing', 'Writing']];
+  const tabs = [['home', 'Home'], ['month/' + curMonth(), 'Month', 'month'], ['savings', 'Savings'], ['trips', 'Trips'], ['writing', 'Writing'], ['backup', 'Settings']];
   const navHtml = nav ? `<nav class="nav">${tabs.map((t) => `<a href="#/${t[0]}" class="${(t[2] || t[0]) === nav ? 'on' : ''}">${t[1]}</a>`).join('')}</nav>` : '';
   return `<div class="screen ${nav ? 'hasnav' : ''} ${foot ? 'hasfoot' : ''}">
     <header class="top">${back ? `<a class="back" href="#/${back}">‹ Back</a>` : '<span></span>'}<h1>${esc(title)}</h1><div class="topr">${right}</div></header>

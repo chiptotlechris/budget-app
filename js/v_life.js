@@ -157,8 +157,8 @@ routes.backup = () => {
       <button class="btn">Save sync settings</button><button type="button" class="btn dark" data-act="syncNow">Sync now</button><p class="muted sm" id="syncmsg"></p></form>
     <form data-form="saveSettings" class="card stack"><h2>Settings</h2><div class="two">${field('Main currency', input('baseCurrency', d.settings.baseCurrency, 'list="curs" maxlength="3" required style="text-transform:uppercase"'))}${field('Savings interest % a year', num('interest', ((d.settings.interestRate || 0) * 100).toFixed(2)))}</div>
       <div class="two">${field('Savings start month', input('openingMonth', d.settings.openingMonth, 'type="month" required'))}${field('Balance at the start of it', num('openingBalance', d.settings.openingBalance || 0))}</div><button class="btn">Save settings</button></form>${datalist('curs', CURRENCIES)}
-    <button class="danger" data-act="wipe">Erase all data on this phone...</button>`;
-  return page({ title: 'Backup and restore', back: 'home', body });
+    <button class="danger" data-act="wipe">Erase all data in this app...</button>`;
+  return page({ title: 'Settings', nav: 'backup', body });
 };
 acts.export = () => {
   const blob = new Blob([JSON.stringify(D(), null, 1)], { type: 'application/json' }); const a = document.createElement('a');
@@ -176,7 +176,12 @@ export function restoreFile(file) {
   r.readAsText(file);
 }
 acts.undoRestore = () => { if (restorePrev()) { go('home'); toast('Went back to the previous data'); } };
-acts.wipe = () => { if (!confirm('Erase everything on this phone? Export a backup first.')) return; if (!confirm('Really erase? This keeps one undo copy.')) return; replaceData(JSON.parse(JSON.stringify({ ...L.emptyData() }))); go('home'); };
+acts.wipe = () => {
+  if (!confirm('Erase everything in this Budget app on this phone?\n\nThis only affects this app. Other apps and files are untouched, and so is your Google Sheet. Export a backup first.')) return;
+  if (!confirm('Really erase? The app keeps one undo copy (Settings > Undo the last restore).')) return;
+  setSync({ auto: false }); // so the emptied app can never overwrite the sheet by itself
+  replaceData(JSON.parse(JSON.stringify({ ...L.emptyData() }))); go('home'); setTimeout(() => alert('Erased. Automatic sync has been switched off so your sheet keeps its copy. Turn it back on in Settings when you are ready.'), 50);
+};
 forms.saveSync = (fd) => { const f = fieldsOf(fd); setSync({ url: f.url.trim(), token: f.token.trim(), auto: !!f.auto }); toast('Sync settings saved'); };
 acts.syncNow = async () => {
   const m = document.getElementById('syncmsg'); const f = document.querySelector('[data-form=saveSync]'); const fd = fieldsOf(new FormData(f));

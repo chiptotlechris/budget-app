@@ -19,7 +19,7 @@ function render() {
     out = view(args);
   } catch (e) {
     console.error(e);
-    out = page({ title: 'Something went wrong', back: 'home', body: note(esc(e.message) + '<br>Your data is safe. Try Backup to export a copy.', 'warn') });
+    out = page({ title: 'Something went wrong', back: 'home', body: note(esc(e.message) + '<br>Your data is safe. Try Settings to export a copy.', 'warn') });
   }
   const html = typeof out === 'string' ? out : out.html;
   app.innerHTML = html; app.dataset.route = location.hash;

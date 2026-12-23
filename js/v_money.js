@@ -19,15 +19,15 @@ routes.home = ([y]) => {
   const cats = L.categoryTotals(d, year);
   const chips = years.map((yr) => chip(yr, 'home/' + yr, yr === year)).join('') + chip('+ ' + (years[years.length - 1] + 1), 'newyear', false);
   const body = `<div class="chips">${chips}</div>
-    <a class="card yellow" href="#/month/${nk}"><small class="lab">THIS FINANCIAL MONTH SO FAR · ${L.monthLabel(nk)}</small>
-      <div class="split"><div><small>Already gone out</small><div class="big">${money(now.gone)}</div></div><div class="r"><small>Still to come</small><div class="mid">${money(now.left)}</div></div></div></a>
+    <a class="card yellow" href="#/month/${nk}"><small class="lab">MONTH SO FAR · ${L.monthLabel(nk).toUpperCase()}</small>
+      <div class="three"><div><small>SPENT</small><div class="mid">${money(now.gone)}</div></div><div><small>TO SPEND</small><div class="mid">${money(now.left)}</div></div><div><small>TO SAVINGS</small><div class="mid">${money(now.net)}</div></div></div></a>
     <div class="tiles"><div class="tile"><small>Income</small><b>${money(s.in)}</b></div><div class="tile"><small>Expenses</small><b>${money(s.out)}</b></div>
       <div class="tile ${s.net >= 0 ? 'green' : 'redt'}"><small>Net change</small><b>${sign(s.net)}</b></div>
       <a class="tile green" href="#/savings"><small>Year-end savings</small><b>${s.savingsEnd == null ? 'n/a' : money(s.savingsEnd)}</b></a></div>
     ${card(`<small class="lab">MONTH BY MONTH · tap to open</small>${s.months.map((m) => `<a class="mrow" href="#/month/${m.key}"><b>${L.MONTHS[+m.key.slice(5) - 1]}</b><span class="muted">${m.hasData ? `${money(m.in)} in · ${money(m.out)} out` : 'not set up'}</span><b class="${pos(m.net)}">${m.hasData ? sign(m.net) : ''}</b></a>`).join('')}`)}
     ${cats.length ? card(`<small class="lab">WHERE IT WENT IN ${year}</small>${bars(cats.slice(0, 8), cats[0][1])}`) : ''}
     <a class="card flatlink" href="#/bills">Upcoming bills ›</a>`;
-  return page({ title: 'Dashboard', nav: 'home', right: '<a class="pill" href="#/backup">Backup</a>', body, fab: fab('add') });
+  return page({ title: 'Dashboard', nav: 'home', body, fab: fab('add') });
 };
 
 // ---------------------------------------------------------------- Month
@@ -37,15 +37,15 @@ routes.month = ([key]) => {
   const list = all.filter((x) => ui.filter === 'all' || x.type === ui.filter);
   let lastDate = '';
   const rows = list.map((x) => {
-    const head = x.date !== lastDate ? `<p class="day">${L.dayLabel(x.date)}</p>` : ''; lastDate = x.date;
-    const amt = x.amount == null ? '<span class="tag y">enter amount</span>' : `<b class="${x.type === 'in' ? 'pos' : ''}">${x.type === 'in' ? '+' : '-'}${money(x.amount)}</b>`;
+    const dt = x.date !== lastDate ? L.dayLabel(x.date) : ''; lastDate = x.date;
+    const amt = x.amount == null ? '<span class="tag y">enter amount</span>' : `<b class="${x.type === 'in' ? 'pos' : 'neg'}">${x.type === 'in' ? '+' : '-'}${money(x.amount)}</b>`;
     const tag = x.rid ? (x.variable ? '<span class="tag y">varies</span>' : '<span class="tag b">repeats</span>') : '';
-    return `${head}<a class="row" href="#/entry/${x.id}"><span>${esc(x.payee)} ${tag}<small>${esc(x.category)}</small></span>${amt}</a>`;
+    return `<a class="trow" href="#/entry/${x.id}"><span class="dt">${dt}</span><span>${esc(x.payee)} ${tag}<small>${esc(x.category)}</small></span>${amt}</a>`;
   }).join('');
   const body = `<div class="mhead"><a class="arrow" href="#/month/${L.addMonths(key, -1)}">‹</a><a class="mpick" href="#/picker/${key.slice(0, 4)}"><b>${L.monthLabel(key)} ▾</b><small>${L.rangeLabel(key, L.startDay(d))} · tap to change</small></a><a class="arrow" href="#/month/${L.addMonths(key, 1)}">›</a></div>
     <div class="tiles3"><div class="tile green"><small>In</small><b>${money(t.in)}</b></div><div class="tile redt"><small>Out</small><b>${money(t.out)}</b></div><div class="tile"><small>Net</small><b class="${pos(t.net)}">${sign(t.net)}</b></div></div>
     <div class="chips">${[['all', 'All'], ['in', 'In'], ['out', 'Out']].map(([v, l]) => `<button class="chip ${ui.filter === v ? 'on' : ''}" data-act="filter" data-v="${v}">${l}</button>`).join('')}</div>
-    ${list.length ? card(rows, 'list') : card(`<p class="muted">${all.length ? 'Nothing matches this filter.' : 'Nothing in this month yet.'}</p>${all.length ? '' : `<a class="btn" href="#/newyear">Set up a whole year</a>`}`)}`;
+    ${list.length ? card(`<div class="thead"><span>DATE</span><span>TITLE</span><span>AMOUNT</span></div>` + rows, 'list') : card(`<p class="muted">${all.length ? 'Nothing matches this filter.' : 'Nothing in this month yet.'}</p>${all.length ? '' : `<a class="btn" href="#/newyear">Set up a whole year</a>`}`)}`;
   return page({ title: 'Month', nav: 'month', body, fab: fab('add') });
 };
 acts.filter = (el) => { ui.filter = el.dataset.v; hooks.render(); };
@@ -107,6 +107,7 @@ routes.addrep = () => {
       <p class="lab">AMOUNT</p>${seg('mode', [['same', 'Same every time'], ['varies', 'Varies, I will type it']], 'same')}
       ${field('Amount (or estimate if it varies)', num('amount', '', 'placeholder="0.00"'))}
       <p class="lab">WHEN</p>${seg('every', [['1', 'Every month'], ['2', 'Every 2 months'], ['3', 'Quarterly'], ['12', 'Yearly']], '1')}
+      <p class="lab">MONTHS IT GOES OUT <small>Tap a month to switch it off, e.g. council tax skips two</small></p><div class="mgrid">${L.MONTHS.map((m, i) => `<label class="opt"><input type="checkbox" name="months" value="${i + 1}" checked><span>${m}</span></label>`).join('')}</div>
       <div class="two">${field('Day of month', input('day', '1', 'type="number" min="1" max="31" required'))}${field('Starts', input('startKey', key, 'type="month" required'))}</div>
       <p class="lab">STOPS</p>${seg('stop', [['never', 'Never'], ['date', 'On a date'], ['count', 'After N']], 'never')}
       <div class="two">${field('Last payment month', input('lastKey', L.addMonths(key, 11), 'type="month"'))}${field('Number of payments', input('count', '12', 'type="number" min="1"'))}</div>
@@ -114,24 +115,25 @@ routes.addrep = () => {
     </form>${datalist('cats', d.transactions.map((t) => t.category))}`;
   return { html: page({ title: 'New repeating item', back: 'add', body, foot: '<button class="btn dark" form="addrep">Add to the months</button>' }), after: () => lives.addrep(document.getElementById('addrep')) };
 };
-const repFromForm = (f) => {
+const skipOf = (fd) => { const on = fd.getAll('months').map(Number); return [1,2,3,4,5,6,7,8,9,10,11,12].filter((m) => !on.includes(m)); };
+const repFromForm = (f, fd) => {
   const mode = f.mode === 'varies'; const amount = L.parseAmount(f.amount);
-  return { name: (f.name || '').trim(), type: f.type, category: (f.category || '').trim(), day: +f.day || 1, amount: amount || 0, variable: mode, every: +f.every, startKey: f.startKey, stop: f.stop, lastKey: f.lastKey, count: +f.count };
+  return { name: (f.name || '').trim(), type: f.type, category: (f.category || '').trim(), day: +f.day || 1, amount: amount || 0, variable: mode, every: +f.every, startKey: f.startKey, stop: f.stop, lastKey: f.lastKey, count: +f.count, skip: skipOf(fd) };
 };
 lives.addrep = (form) => {
   if (!form) return;
-  const f = repFromForm(fieldsOf(new FormData(form)));
+  const fdo = new FormData(form); const f = repFromForm(fieldsOf(fdo), fdo);
   const el = document.getElementById('repsum'); if (!f.name || !f.startKey) { el.textContent = 'Fill in the details above and you will see a summary here.'; return; }
   const sd = L.startDay(D());
   const last = f.stop === 'date' ? f.lastKey : f.stop === 'count' && f.count > 0 ? L.addMonths(f.startKey, (f.count - 1) * f.every) : null;
-  let n = null; if (last) { n = Math.floor(L.monthsBetween(f.startKey, last) / f.every) + 1; if (n < 1) { el.textContent = 'The last payment is before the start.'; return; } }
+  let n = null; if (last) { n = 0; for (let k = f.startKey; k <= last; k = L.addMonths(k, f.every)) { if (!f.skip.includes(+L.dateForKey(k, f.day, sd).slice(5, 7))) n++; } if (L.monthsBetween(f.startKey, last) < 0) { el.textContent = 'The last payment is before the start.'; return; } }
   const freq = { 1: 'every month', 2: 'every 2 months', 3: 'every 3 months', 12: 'every year' }[f.every];
-  el.innerHTML = `<b>${esc(f.name)} · ${ordinal(f.day)} ${freq}</b><br>${L.monthLabel(f.startKey)} to ${last ? L.monthLabel(last) : 'no end date (added through ' + L.monthLabel(L.maxSetupKey(D())) + ', and to each new year you set up)'}.` +
+  el.innerHTML = `<b>${esc(f.name)} · ${ordinal(f.day)} ${freq}</b><br>${f.skip.length ? `Not in ${f.skip.map((m) => L.MONTHS[m - 1]).join(', ')} (${12 - f.skip.length} months a year).<br>` : ''}${L.monthLabel(f.startKey)} to ${last ? L.monthLabel(last) : 'no end date (added through ' + L.monthLabel(L.maxSetupKey(D())) + ', and to each new year you set up)'}.` +
     (n && f.amount ? `<br>${n} payments, ${f.variable ? 'about ' : ''}${money(n * f.amount)}.` : n ? `<br>${n} payments.` : '') + (f.variable ? '<br>Left blank for you to fill in as each one arrives.' : '');
   void sd;
 };
 forms.addRep = (fd) => {
-  const f = repFromForm(fieldsOf(fd));
+  const f = repFromForm(fieldsOf(fd), fd);
   if (!f.name || !f.category) return alert('Please add a name and category');
   if (!f.variable && !f.amount) return alert('Please enter the amount, or choose "Varies"');
   if (f.stop === 'date' && f.lastKey < f.startKey) return alert('The last payment is before the start');
@@ -175,13 +177,18 @@ routes.rep = ([id]) => {
   if (!r) return page({ title: 'Not repeating', back: 'entry/' + id, body: note('This item does not repeat.') });
   const count = d.transactions.filter((x) => x.rid === r.id).length;
   const lastKey = r.to ? L.finMonthOf(r.to, sd) : '';
-  const body = `${card(`<small class="lab">REPEATING ITEM</small><div class="mid">${esc(r.name)}</div><p class="muted">${r.variable ? 'Amount varies, typical ' + money(r.amount) : money(r.amount) + ' each time'} · ${r.every > 1 ? `every ${r.every} months` : 'every month'} on the ${ordinal(r.day)} · ${L.monthLabel(L.finMonthOf(r.from, sd))} to ${r.to ? L.monthLabel(lastKey) : 'no end'} · ${count} payments</p>`)}
+  const body = `${card(`<small class="lab">REPEATING ITEM</small><div class="mid">${esc(r.name)}</div><p class="muted">${r.variable ? 'Amount varies, typical ' + money(r.amount) : money(r.amount) + ' each time'} · ${r.every > 1 ? `every ${r.every} months` : 'every month'} on the ${ordinal(r.day)} · ${L.monthLabel(L.finMonthOf(r.from, sd))} to ${r.to ? L.monthLabel(lastKey) : 'no end'} · ${count} payments${r.skip && r.skip.length ? ' · not in ' + r.skip.map((m) => L.MONTHS[m - 1]).join(', ') : ''}</p>`)}
     <form data-form="saveLast" class="card stack"><input type="hidden" name="id" value="${t.id}"><p class="lab">WHEN DOES IT STOP?</p>
       ${field('Last payment month', input('lastKey', lastKey, 'type="month"'))}${check('never', 'Never stops', 'Adds months up to the end of the last year you have set up', !r.to)}
       ${note('Moving the last payment adds or removes future months automatically. Past months are never touched.')}<button class="btn dark">Save stop date</button></form>
+    <form data-form="saveMonths" class="card stack"><input type="hidden" name="id" value="${t.id}"><p class="lab">MONTHS IT GOES OUT <small>From ${L.monthLabel(t.month)} onwards. Past months never change.</small></p><div class="mgrid">${L.MONTHS.map((m, i) => `<label class="opt"><input type="checkbox" name="months" value="${i + 1}" ${(r.skip || []).includes(i + 1) ? '' : 'checked'}><span>${m}</span></label>`).join('')}</div><button class="btn">Save months</button></form>
     ${!r.variable ? `<form data-form="changeFrom" class="card stack"><input type="hidden" name="id" value="${t.id}"><p class="lab">RATE CHANGE</p><div class="two">${field('New amount', num('amount', '', 'required'))}${field('From month', input('fromKey', t.month, 'type="month" required'))}</div><p class="muted sm">The old rate is kept for earlier months.</p><button class="btn">Change rate</button></form>` : ''}
     <a class="danger" href="#/delete/${t.id}">Delete this item...</a>`;
   return page({ title: r.name, back: 'entry/' + t.id, body });
+};
+forms.saveMonths = (fd) => {
+  const f = fieldsOf(fd); const t = findTx(f.id), r = t && recOf(t); if (!r) return;
+  L.setSkip(D(), r.id, skipOf(fd), t.month); save(); go('rep/' + t.id);
 };
 forms.saveLast = (fd) => {
   const f = fieldsOf(fd); const t = findTx(f.id), r = t && recOf(t); if (!r) return;
@@ -232,7 +239,7 @@ routes.savings = ([y]) => {
   const vals = months.filter(Boolean).map((r) => r.end), max = Math.max(...vals, 1);
   const chart = `<div class="chart">${months.map((r, i) => `<div class="cbar"><i style="height:${r ? Math.max(3, (r.end / max) * 120) : 0}px" class="${r && r.net < 0 ? 'neg' : ''}"></i><small>${L.MONTHS[i][0]}</small></div>`).join('')}</div>`;
   const body = `<div class="chips">${L.dataYears(d).map((yr) => chip(yr, 'savings/' + yr, yr === year)).join('')}</div>
-    ${card(`<small class="lab">BALANCE ${now ? 'AT END OF ' + L.monthLabel(now.month).toUpperCase() : ''}</small><div class="big pos">${money(now ? now.end : 0)}</div><p class="muted sm">${((d.settings.interestRate || 0) * 100).toFixed(2)}% interest, added monthly. Change this in Backup &gt; Settings.</p>${chart}`)}
+    ${card(`<small class="lab">BALANCE ${now ? 'AT END OF ' + L.monthLabel(now.month).toUpperCase() : ''}</small><div class="big pos">${money(now ? now.end : 0)}</div><p class="muted sm">${((d.settings.interestRate || 0) * 100).toFixed(2)}% interest, added monthly. Change this in Settings.</p>${chart}`)}
     ${card(`<p class="lab">${year} MONTH BY MONTH · type withdrawals</p>${months.map((r, i) => r ? `<div class="srow"><b>${L.MONTHS[i]}</b><span class="muted">${money(r.end)}</span><span class="${pos(r.net)}">${sign(r.net)}</span><input class="wd" data-wd="${r.month}" inputmode="decimal" placeholder="0" value="${r.withdrawals || ''}" aria-label="Withdrawals ${L.monthLabel(r.month)}"></div>` : '').join('')}<p class="muted sm">Columns: end balance, net change that month, money taken out.</p>`)}`;
   return page({ title: 'Savings', nav: 'savings', body });
 };

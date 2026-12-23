@@ -1,5 +1,5 @@
 // Offline support: the app files are cached on first visit, and refreshed quietly in the background.
-const CACHE = 'budget-app-v1';
+const CACHE = 'budget-app-v2';
 const FILES = ['./', 'index.html', 'styles.css', 'manifest.webmanifest', 'js/main.js', 'js/logic.js', 'js/store.js', 'js/sync.js', 'js/ui.js', 'js/v_money.js', 'js/v_year.js', 'js/v_life.js', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {

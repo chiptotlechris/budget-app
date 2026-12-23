@@ -11,16 +11,19 @@ function derived(d) {
 }
 const q = (cfg, action) => `${cfg.url}${cfg.url.includes('?') ? '&' : '?'}action=${action}&token=${encodeURIComponent(cfg.token)}`;
 
+const hint = ' Check the web app address (it should end in /exec), that "Who has access" is set to Anyone, and that you deployed a new version after pasting the code.';
 async function getRemote(cfg) {
-  const r = await fetch(q(cfg, 'get'));
-  const j = await r.json();
+  let r, j;
+  try { r = await fetch(q(cfg, 'get')); } catch { throw new Error('Could not reach the sheet.' + hint); }
+  try { j = await r.json(); } catch { throw new Error('The address did not answer like the sync script (HTTP ' + r.status + ').' + hint); }
   if (!j.ok) throw new Error(j.error || 'The sheet said no');
   return j;
 }
 async function push(cfg) {
   const body = JSON.stringify({ token: cfg.token, action: 'put', data: state.data, derived: derived(state.data) });
-  const r = await fetch(cfg.url, { method: 'POST', body }); // text/plain: avoids a CORS pre-flight
-  const j = await r.json();
+  let r, j;
+  try { r = await fetch(cfg.url, { method: 'POST', body }); } catch { throw new Error('Could not send to the sheet.' + hint); } // text/plain: avoids a CORS pre-flight
+  try { j = await r.json(); } catch { throw new Error('The sheet did not answer properly (HTTP ' + r.status + ').' + hint); }
   if (!j.ok) throw new Error(j.error || 'The sheet said no');
   setSync({ base: state.data.updatedAt, lastSync: new Date().toISOString() });
 }
@@ -39,7 +42,7 @@ export async function syncNow({ ask = true } = {}) {
     replaceData(remote.data); setSync({ base: remote.updatedAt, lastSync: new Date().toISOString() }); return 'Loaded the sheet version';
   };
   if (!localChanged && remoteChanged) return pull();
-  if (!ask) return 'Both changed, open Backup to choose';
+  if (!ask) return 'Both changed, open Settings to choose';
   const useSheet = confirm('Both this phone and the sheet have changes.\n\nOK = use the SHEET version (this phone\'s version is kept for one undo)\nCancel = use the PHONE version and overwrite the sheet');
   if (useSheet) return pull();
   await push(cfg); return 'Kept the phone version and updated the sheet';

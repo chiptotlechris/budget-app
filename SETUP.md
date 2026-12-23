@@ -26,7 +26,7 @@
 4. **Deploy > New deployment**. Type: **Web app**. Execute as: **Me**. Who has access: **Anyone**. Deploy, and approve the permissions
    (Google will warn the script is unverified: **Advanced > Go to project**. It is your own script).
 5. Copy the **Web app URL**.
-6. In the app: **Dashboard > Backup > Google Sheet sync**. Paste the URL and your secret word, Save, then **Sync now**.
+6. In the app: **Settings > Google Sheet sync**. Paste the URL and your secret word, Save, then **Sync now**.
 
 "Anyone" only means anyone who has both the long address and the secret word can read or write that sheet. Keep both private.
 

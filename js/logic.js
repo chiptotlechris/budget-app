@@ -117,6 +117,7 @@ export function materialize(d, r, fromKey, toKey, amountFor) {
     const date = dateForKey(key, r.day, sd);
     if (!activeOn(r, date) || hasTx(d, r.id, key)) continue;
     if (monthsBetween(startKey, key) % every !== 0) continue;
+    if (r.skip && r.skip.includes(+date.slice(5, 7))) continue; // months this bill does not go out (e.g. council tax)
     const amount = amountFor ? amountFor(r, key) : (r.variable ? null : r.amount);
     d.transactions.push({ id: uid(), date, month: key, payee: r.name, amount: amount ?? null, type: r.type, category: r.category, notes: '', variable: !!r.variable, rid: r.id });
     n++;
@@ -198,7 +199,7 @@ export function addRepeating(d, f) {
   let to = null;
   if (f.stop === 'date' && f.lastKey) to = dateForKey(f.lastKey, f.day, sd);
   if (f.stop === 'count' && f.count > 0) to = dateForKey(addMonths(f.startKey, (f.count - 1) * every), f.day, sd);
-  const r = { id: uid(), name: f.name, type: f.type, category: f.category, amount: f.amount || 0, day: f.day, from: dateForKey(f.startKey, f.day, sd), to, variable: !!f.variable, every, startKey: f.startKey, notes: '' };
+  const r = { id: uid(), name: f.name, type: f.type, category: f.category, amount: f.amount || 0, day: f.day, from: dateForKey(f.startKey, f.day, sd), to, variable: !!f.variable, every, startKey: f.startKey, notes: '', skip: (f.skip || []).slice() };
   d.recurring.push(r);
   const end = to ? finMonthOf(to, sd) : maxSetupKey(d);
   const n = materialize(d, r, f.startKey, end);
@@ -263,4 +264,12 @@ export const projectDue = (p) => r2(Math.max(0, projectTotal(p) - (p.received ||
 export function writingTotals(list) {
   const billed = r2(list.reduce((a, p) => a + projectTotal(p), 0)), received = r2(list.reduce((a, p) => a + (p.received || 0), 0));
   return { billed, received, owed: r2(list.reduce((a, p) => a + projectDue(p), 0)), gbp: r2(list.reduce((a, p) => a + (p.gbp || 0), 0)) };
+}
+
+// change which calendar months an item goes out in. Only this month onward is touched; the past never changes.
+export function setSkip(d, recId, skip, fromKey) {
+  const r = d.recurring.find((x) => x.id === recId); if (!r) return 0;
+  r.skip = skip.slice();
+  d.transactions = d.transactions.filter((t) => !(t.rid === recId && t.month >= fromKey && skip.includes(+t.date.slice(5, 7))));
+  return materialize(d, r, fromKey, maxSetupKey(d));
 }
