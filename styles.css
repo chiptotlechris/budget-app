@@ -115,3 +115,4 @@ h1,h2,.big,.mid,.tile b,.mpick b{font-family:"Unbounded","Space Mono",sans-serif
 .pl input.wd{width:90px;flex:none;text-align:right;background:var(--bg);border-radius:8px;padding:6px 8px;font-size:12px}
 .pt{margin:10px 0 2px;font-size:10px;letter-spacing:.08em;font-weight:700}.pt.c{color:var(--lime)}.pt.i{color:#a78bfa}.pt.a{color:#ff6b9d}
 .yend{display:flex;justify-content:space-between;align-items:baseline;margin:12px 0 0;padding-top:10px;border-top:1px solid rgba(255,255,255,.25)}.yend b{font-family:Unbounded,sans-serif;font-size:14px}.acts2{display:flex;gap:6px}.acts2 .chip{padding:6px 10px;font-size:12px}
+.syncline{display:block;text-align:center;font-size:11px;color:var(--body);padding:6px 0 0}

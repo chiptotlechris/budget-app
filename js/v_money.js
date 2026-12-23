@@ -1,12 +1,18 @@
 // Dashboard, months, adding / editing / ending items, bills, savings.
 import * as L from './logic.js';
-import { save } from './store.js';
+import { save, getSync } from './store.js';
 import { esc, D, base, money, forms, acts, lives, go, hooks, routes, nowKey, ui, curMonth, curYear, page, fab, card, chip, note, field, radio, seg, num, input, datalist, pos, sign, bars, fieldsOf, today, check } from './ui.js';
 
 const findTx = (id) => D().transactions.find((t) => t.id === id);
 const recOf = (t) => D().recurring.find((r) => r.id === t.rid);
 const ordinal = (n) => n + (['th', 'st', 'nd', 'rd'][(n % 100 >> 3) ^ 1 && n % 10 < 4 ? n % 10 : 0]);
 
+const syncText = () => {
+  const c = getSync(); if (!c.url) return 'Sheet sync not set up';
+  if (!c.lastSync) return 'Not synced yet';
+  const t = new Date(c.lastSync); const same = t.toDateString() === new Date().toDateString();
+  return 'Last synced ' + (same ? 'today ' : t.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ' ') + t.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+};
 // ---------------------------------------------------------------- Home (dashboard)
 routes.home = ([y]) => {
   const d = D();
@@ -26,7 +32,8 @@ routes.home = ([y]) => {
       <a class="tile green" href="#/savings"><small>Year-end savings</small><b>${s.savingsEnd == null ? 'n/a' : money(s.savingsEnd)}</b></a></div>
     ${card(`<small class="lab">MONTH BY MONTH · tap to open</small>${s.months.map((m) => `<a class="mrow" href="#/month/${m.key}"><b>${L.MONTHS[+m.key.slice(5) - 1]}</b><span class="muted io">${m.hasData ? `<i>In ${money(m.in)}</i><i>Out ${money(m.out)}</i>` : 'not set up'}</span><b class="${pos(m.net)}">${m.hasData ? sign(m.net) : ''}</b></a>`).join('')}`)}
     ${cats.length ? card(`<small class="lab">WHERE IT WENT IN ${year}</small>${bars(cats.slice(0, 8), cats[0][1])}`) : ''}
-    <a class="card flatlink" href="#/bills">Upcoming bills ›</a>`;
+    <a class="card flatlink" href="#/bills">Upcoming bills ›</a>
+    <a class="syncline" href="#/backup">${syncText()}</a>`;
   return page({ title: 'Dashboard', nav: 'home', body });
 };
 
