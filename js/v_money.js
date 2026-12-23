@@ -19,7 +19,7 @@ routes.home = ([y]) => {
   const cats = L.categoryTotals(d, year);
   const chips = years.map((yr) => chip(yr, 'home/' + yr, yr === year)).join('') + chip('+ ' + (years[years.length - 1] + 1), 'newyear', false);
   const body = `<div class="chips">${chips}</div>
-    <a class="card yellow" href="#/month/${nk}"><small class="lab">MONTH SO FAR · ${L.monthLabel(nk).toUpperCase()}</small>
+    <a class="card hero" href="#/month/${nk}"><small class="lab">MONTH SO FAR · ${L.monthLabel(nk).toUpperCase()}</small>
       <div class="three"><div><small>SPENT</small><div class="mid">${money(now.gone)}</div></div><div><small>TO SPEND</small><div class="mid">${money(now.left)}</div></div><div><small>TO SAVINGS</small><div class="mid">${money(now.net)}</div></div></div></a>
     <div class="tiles"><div class="tile"><small>Income</small><b>${money(s.in)}</b></div><div class="tile"><small>Expenses</small><b>${money(s.out)}</b></div>
       <div class="tile ${s.net >= 0 ? 'green' : 'redt'}"><small>Net change</small><b>${sign(s.net)}</b></div>
