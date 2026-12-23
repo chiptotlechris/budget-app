@@ -24,7 +24,7 @@ routes.home = ([y]) => {
     <div class="tiles"><div class="tile"><small>Income</small><b>${money(s.in)}</b></div><div class="tile"><small>Expenses</small><b>${money(s.out)}</b></div>
       <div class="tile ${s.net >= 0 ? 'green' : 'redt'}"><small>Net change</small><b>${sign(s.net)}</b></div>
       <a class="tile green" href="#/savings"><small>Year-end savings</small><b>${s.savingsEnd == null ? 'n/a' : money(s.savingsEnd)}</b></a></div>
-    ${card(`<small class="lab">MONTH BY MONTH · tap to open</small>${s.months.map((m) => `<a class="mrow" href="#/month/${m.key}"><b>${L.MONTHS[+m.key.slice(5) - 1]}</b><span class="muted">${m.hasData ? `${money(m.in)} in · ${money(m.out)} out` : 'not set up'}</span><b class="${pos(m.net)}">${m.hasData ? sign(m.net) : ''}</b></a>`).join('')}`)}
+    ${card(`<small class="lab">MONTH BY MONTH · tap to open</small>${s.months.map((m) => `<a class="mrow" href="#/month/${m.key}"><b>${L.MONTHS[+m.key.slice(5) - 1]}</b><span class="muted io">${m.hasData ? `<i>In ${money(m.in)}</i><i>Out ${money(m.out)}</i>` : 'not set up'}</span><b class="${pos(m.net)}">${m.hasData ? sign(m.net) : ''}</b></a>`).join('')}`)}
     ${cats.length ? card(`<small class="lab">WHERE IT WENT IN ${year}</small>${bars(cats.slice(0, 8), cats[0][1])}`) : ''}
     <a class="card flatlink" href="#/bills">Upcoming bills ›</a>`;
   return page({ title: 'Dashboard', nav: 'home', body });

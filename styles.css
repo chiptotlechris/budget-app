@@ -105,3 +105,4 @@ h1,h2,.big,.mid,.tile b,.mpick b{font-family:"Unbounded","Space Mono",sans-serif
 .trow .dt{font-size:11px;font-weight:700;color:var(--lime)}.trow small{font-size:11px}
 .mgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.mgrid .opt span{padding:9px 4px;font-size:12px}.mgrid .opt input:not(:checked)+span{background:var(--bg);color:#55556a;text-decoration:line-through}
 .mrow{font-size:13px}
+.mrow .io{display:flex;flex-direction:column;gap:2px;font-size:11px}.mrow .io i{font-style:normal;white-space:nowrap}
